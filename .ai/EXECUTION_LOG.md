@@ -5,19 +5,25 @@
 - Initialized repository at `D:\_PROJECTS_ARCHIVE\FlowAudit` on branch `main` with module `github.com/kovbasukhikita-oss/FlowAudit`.
 
 ## Checkpoint 1 — Scaffold, Gate, PCAP/PCAPNG & L2-L4/DNS Parsers
-- Status: Completed (`check_gate.py` exit 0)
+- Status: Completed (`check_gate.py` exit 0, commit `09e27c2`)
 - Implemented `.gitignore`, `.agent/rules/flowaudit-core.md`, `.ai/ARCHITECTURE.md`, `scripts/check_gate.py`.
 - Implemented `internal/pcap` (Classic PCAP LE/BE micro/nano + PCAPNG SHB/IDB/EPB/SPB + synthetic builder) and unit tests.
 - Implemented `internal/proto` (Ethernet + 802.1Q VLAN, IPv4, IPv6, TCP, UDP, DNS QNAME with RFC 1035 `0xC0` loop protection) and unit tests.
 
 ## Checkpoint 2 — TLS ClientHello/JA3, 5-Tuple Flow Tracker & Detection Rules
-- Status: Completed (`check_gate.py` exit 0)
+- Status: Completed (`check_gate.py` exit 0, commit `4d21060`)
 - Implemented `internal/tlsaudit`: manual TLS Record + `ClientHello` parser (SNI `0x0000`, `supported_groups` `0x000a`, `ec_point_formats` `0x000b`, `supported_versions` `0x002b`), RFC 8701 GREASE filtering, JA3 string + `crypto/md5` hash, and weak cipher/version catalog.
 - Implemented `internal/flow`: deterministic 5-tuple flow tracker with Welford online interval mean/variance/CV, TCP flag counters, and DNS/TLS metadata attachment.
 - Implemented `internal/rules`: Port Scan (`T1046`), TCP SYN Flood (`T1498`), Deprecated/Weak TLS (`T1040` / `CWE-327`), DNS Tunneling via Shannon entropy (`T1071.004`), and C2 Beaconing via low CV (`T1071`), verified with synthetic scenarios and 0 false positives on clean baseline traffic.
 
 ## Checkpoint 3 — Reporters (Table/JSON/SARIF v2.1.0), CLI, Docker & GitHub Actions CI
-- Status: Completed (`check_gate.py` exit 0)
+- Status: Completed (`check_gate.py` exit 0, commit `bdd7499`)
 - Implemented `internal/report`: CLI Table, JSON, `--json-summary` one-liner, and OASIS SARIF v2.1.0 (`tool.driver.rules` + `results`).
 - Implemented `cmd/flowaudit/main.go` and CLI integration tests (`--input`, `--format`, `--output`, `--json-summary`, `--version`, clean exit codes without stacktraces).
 - Added multi-stage static `Dockerfile` (`golang:1.22-alpine` -> `scratch`), `.dockerignore`, and `.github/workflows/ci.yml`.
+
+## Checkpoint 4 — Real-World PCAP Evaluation, Documentation & Interview Notes
+- Status: Completed (`check_gate.py` exit 0)
+- Evaluated compiled static binary against 4 public Wireshark captures (`dns-mdns.pcap`, `fortinet_sso_fortigate_tls.pcapng`, `tls-renegotiation.pcap`, `tls13-rfc8446.pcap`) and a 100,000-packet synthetic mixed benchmark (`2,490,722 pkt/s`, `273.62 MB/s` in `40.149 ms`).
+- Cleaned up `data/pcaps/` after benchmarking and verified clean `git status --ignored -s`.
+- Authored `README.md` (EN), `docs/REAL_WORLD_EVALUATION.md` (EN), and `docs/INTERVIEW_NOTES.md` (RU).
