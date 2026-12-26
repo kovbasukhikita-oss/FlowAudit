@@ -1,0 +1,26 @@
+# Compiled binaries
+/flowaudit
+/flowaudit.exe
+*.exe
+*.out
+*.test
+
+# Local PCAP evaluation samples (kept strictly out of Git)
+data/pcaps/
+*.pcap
+*.pcapng
+
+# Coverage and caches
+coverage.out
+coverage.html
+.cache/
+__pycache__/
+*.py[cod]
+dist/
+tmp/
+
+# OS / IDE artifacts
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
