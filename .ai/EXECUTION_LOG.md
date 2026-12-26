@@ -9,3 +9,9 @@
 - Implemented `.gitignore`, `.agent/rules/flowaudit-core.md`, `.ai/ARCHITECTURE.md`, `scripts/check_gate.py`.
 - Implemented `internal/pcap` (Classic PCAP LE/BE micro/nano + PCAPNG SHB/IDB/EPB/SPB + synthetic builder) and unit tests.
 - Implemented `internal/proto` (Ethernet + 802.1Q VLAN, IPv4, IPv6, TCP, UDP, DNS QNAME with RFC 1035 `0xC0` loop protection) and unit tests.
+
+## Checkpoint 2 — TLS ClientHello/JA3, 5-Tuple Flow Tracker & Detection Rules
+- Status: Completed (`check_gate.py` exit 0)
+- Implemented `internal/tlsaudit`: manual TLS Record + `ClientHello` parser (SNI `0x0000`, `supported_groups` `0x000a`, `ec_point_formats` `0x000b`, `supported_versions` `0x002b`), RFC 8701 GREASE filtering, JA3 string + `crypto/md5` hash, and weak cipher/version catalog.
+- Implemented `internal/flow`: deterministic 5-tuple flow tracker with Welford online interval mean/variance/CV, TCP flag counters, and DNS/TLS metadata attachment.
+- Implemented `internal/rules`: Port Scan (`T1046`), TCP SYN Flood (`T1498`), Deprecated/Weak TLS (`T1040` / `CWE-327`), DNS Tunneling via Shannon entropy (`T1071.004`), and C2 Beaconing via low CV (`T1071`), verified with synthetic scenarios and 0 false positives on clean baseline traffic.
