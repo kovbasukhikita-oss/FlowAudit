@@ -1,0 +1,14 @@
+.git
+.github
+.agent
+.ai
+data
+docs
+*.pcap
+*.pcapng
+*.exe
+*.out
+*.test
+__pycache__
+*.pyc
+README.md
