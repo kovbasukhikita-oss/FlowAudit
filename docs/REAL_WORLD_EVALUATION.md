@@ -32,10 +32,11 @@ To validate parser correctness, zero-panic resilience, false-positive discipline
 
 1. **`wireshark_dns_mdns.pcap` (`dns-mdns.pcap`):**
    - Contains 587 frames of real multicast/unicast DNS traffic mixed with LAN background traffic (including 10 non-IP L2 frames cleanly skipped without errors).
-   - **Zero false positives** on all standard DNS and `.local` mDNS queries (`FA-DNS-004` remained silent).
+   - Note on port scoping: `internal/proto` triggers `ParseDNS` strictly on standard DNS port `53` (UDP/TCP), not multicast DNS (`UDP/5353`). Thus, mDNS `.local` frames on `UDP/5353` are aggregated as normal UDP flows without `ParseDNS` QNAME dissection, while standard unicast DNS queries on port `53` are parsed and produce **zero false positives** under `FA-DNS-004`.
    - Passively discovered an embedded IoT Blink camera TLS `ClientHello` (`SNI: *.immedia-semi.com`, `JA3: 4865549a5dc65870b1b3f9ac1caa1621`) and raised `FA-TLS-003 (MEDIUM)` because the device advertised legacy `CBC-SHA1` cipher suites.
 2. **`wireshark_fortigate_tls.pcapng` (`fortinet_sso_fortigate_tls.pcapng`):**
-   - Validated PCAPNG `SHB` + `IDB` + `EPB` block parsing across 45 packets and 2 flows with 0 malformed packets and 0 false positives.
+   - Validated PCAPNG `SHB` + `IDB` + `EPB` block parsing across 45 IPv4/TCP packets and 2 flows (`13634 <-> 8001`, Fortinet FSSO-over-TLS) with 0 malformed packets and 0 false positives.
+   - **Why `TLS Flows = 0` (`0 SNI, 0 JA3`):** Packet #4 (`13634 -> 8001`) initiates a **1,460-byte** TLS `ClientHello` record (`0x16 0x03 0x01`, `RecordLen = 0x05AF = 1,455` bytes, `HandshakeLen = 0x0005AB = 1,451` bytes). Because 12 bytes of TCP options (`DataOffset = 32`) reduce the Ethernet TCP payload MSS to **1,448 bytes**, the `ClientHello` record is split across two TCP segments: Packet #4 (`1,448` bytes) and Packet #6 (`12` trailing bytes). By design, `FlowAudit` performs stateless single-segment inspection (`5 + recLen <= len(payload)`) without TCP stream reassembly, so this multi-segment `ClientHello` is skipped cleanly rather than buffered.
 3. **`wireshark_tls_renegotiation.pcap` (`tls-renegotiation.pcap`):**
    - Extracted TLS 1.2 `ClientHello` on non-standard port `4433` (`JA3: 4ca5b7a4ac1cb43284f26f312d508b2d`) and flagged `TLS_RSA_WITH_AES_128_CBC_SHA` (`CWE-327`).
 4. **`wireshark_tls13_rfc8446.pcap` (`tls13-rfc8446.pcap`):**
@@ -47,8 +48,10 @@ To validate parser correctness, zero-panic resilience, false-positive discipline
 
 ## 4. Limitations & Trade-Offs
 
+- **Windows Timer Resolution Floor (~0.5 ms) on Micro-Captures:**
+  On Windows 11, Go wall-clock elapsed measurements (`time.Since`) observe an OS timer granularity floor of ~`0.5 ms` for sub-millisecond operations. Consequently, tiny captures (`4.1–13.4 KB`, `13–53` packets) all clamp near `0.502–0.503 ms`, which artificially depresses their calculated `pkt/s` (`25.9k–105.4k pkt/s`) and `MB/s` (`7.9–25.4 MB/s`) figures. The 100,000-packet benchmark (`40.149 ms`, **2.49M pkt/s**, **273.62 MB/s**) spans ~80 timer ticks and accurately reflects steady-state engine throughput.
 - **Single-Segment TLS `ClientHello` Inspection (No TCP Stream Reassembly):**
-  `FlowAudit` inspects each TCP segment payload independently rather than reassembling out-of-order or multi-MTU TCP byte streams. While standard TLS 1.0–1.3 `ClientHello` messages (~200–600 bytes) fit comfortably within a single 1500-byte Ethernet MTU, unusually large handshakes (such as Post-Quantum Kyber/ML-KEM `ClientHello` records fragmented across multiple TCP segments) will not be parsed. This trade-off bounds per-flow memory to $O(1)$ and eliminates TCP reassembly state-exhaustion vulnerabilities when auditing untrusted captures.
+  `FlowAudit` inspects each TCP segment payload independently rather than reassembling out-of-order or multi-MTU TCP byte streams. While most TLS 1.0–1.3 `ClientHello` messages (~200–600 bytes) fit inside a single Ethernet MTU, oversized handshakes exceeding a single TCP MSS — such as the 1,460-byte `ClientHello` split across a 1,448-byte and a 12-byte TCP segment in `fortinet_sso_fortigate_tls.pcapng`, or Post-Quantum ML-KEM `ClientHello` records — are skipped without extraction. This trade-off bounds per-flow memory to $O(1)$ and eliminates TCP reassembly state-exhaustion vulnerabilities when auditing untrusted captures.
 - **Client-Offered vs. Server-Selected Cipher Posture:**
   `FA-TLS-003` audits the `ClientHello` cipher list to surface weak client cryptographic posture and downgrade attack surface (`CWE-327`). Modern clients that retain legacy `3DES` or `CBC-SHA1` fallback suites alongside TLS 1.3 AEAD suites will trigger `FA-TLS-003` even if the server ultimately negotiates `TLS_AES_128_GCM_SHA256` in `ServerHello`.
 - **Link-Layer Scope:**

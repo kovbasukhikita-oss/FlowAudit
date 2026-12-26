@@ -15,6 +15,7 @@ from pathlib import Path
 MODULE_PREFIX = "github.com/kovbasukhikita-oss/FlowAudit"
 
 FORBIDDEN_IMPORTS = {
+    "net",
     "net/http",
     "net/http/cgi",
     "net/http/cookiejar",
@@ -28,14 +29,16 @@ FORBIDDEN_IMPORTS = {
     "net/smtp",
     "os/exec",
     "plugin",
+    "syscall",
 }
 
 FORBIDDEN_CALL_PATTERNS = [
-    re.compile(r"\bnet\s*\.\s*(Dial|DialTimeout|DialIP|DialTCP|DialUDP|DialUnix)\b"),
-    re.compile(r"\bnet\s*\.\s*(Listen|ListenPacket|ListenTCP|ListenUDP|ListenIP|ListenUnix)\b"),
+    re.compile(r"\bnet\s*\.\s*(Dial|DialTimeout|DialIP|DialTCP|DialUDP|DialUnix|Dialer)\b"),
+    re.compile(r"\bnet\s*\.\s*(Listen|ListenPacket|ListenTCP|ListenUDP|ListenIP|ListenUnix|ListenConfig)\b"),
     re.compile(r"\bnet\s*\.\s*Resolve(IPAddr|TCPAddr|UDPAddr|UnixAddr)\b"),
     re.compile(r"\bhttp\s*\.\s*(Get|Post|Head|NewRequest|ListenAndServe)\b"),
     re.compile(r"\bexec\s*\.\s*(Command|CommandContext)\b"),
+    re.compile(r"\bsyscall\s*\.\s*Socket\b"),
 ]
 
 IMPORT_BLOCK_RE = re.compile(r'import\s*\((.*?)\)', re.DOTALL)
@@ -143,8 +146,12 @@ def check_forbidden_imports(root: Path) -> None:
 
 
 def run_cmd(args: list[str], cwd: Path, env: dict[str, str], capture: bool = False) -> subprocess.CompletedProcess[str]:
+    cmd = list(args)
+    resolved = shutil.which(cmd[0], path=env.get("PATH"))
+    if resolved is not None:
+        cmd[0] = resolved
     return subprocess.run(
-        args,
+        cmd,
         cwd=str(cwd),
         env=env,
         text=True,

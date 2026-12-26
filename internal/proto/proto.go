@@ -202,7 +202,7 @@ func ParseIPv6(data []byte) (IPv6Header, error) {
 				return IPv6Header{}, fmt.Errorf("%w: truncated IPv6 extension header %d", ErrMalformedIPv6, finalProto)
 			}
 			extNext := body[0]
-			extLen := int(body[1]+1) * 8
+			extLen := (int(body[1]) + 1) * 8
 			if extLen > len(body) {
 				return IPv6Header{}, fmt.Errorf("%w: extension header length %d exceeds payload", ErrMalformedIPv6, extLen)
 			}

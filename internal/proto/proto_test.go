@@ -166,3 +166,43 @@ func TestTruncatedAndCorruptProtocolsNoPanic(t *testing.T) {
 		t.Errorf("bad UDP length: got %v, want ErrMalformedUDP", err)
 	}
 }
+
+func TestIPv6ExtHeaderHdrExtLenMaxUint8NoOverflow(t *testing.T) {
+	// Test Hop-by-Hop (0), Routing (43), and Destination Options (60) with HdrExtLen = 0xFF (255).
+	// True extension header length must be (255 + 1) * 8 = 2048 bytes, NOT uint8(255+1)*8 = 0.
+	for _, extCode := range []uint8{0, 43, 60} {
+		shortPkt := make([]byte, 40+16)
+		shortPkt[0] = 0x60 // IPv6
+		binary.BigEndian.PutUint16(shortPkt[4:6], 16)
+		shortPkt[6] = extCode // NextHeader
+		shortPkt[7] = 64
+		shortPkt[40] = IPProtoUDP // extNext
+		shortPkt[41] = 0xFF       // HdrExtLen = 255 -> 2048 bytes (> 16-byte buffer)
+
+		if _, err := ParseIPv6(shortPkt); !errors.Is(err, ErrMalformedIPv6) {
+			t.Fatalf("extCode=%d with HdrExtLen=0xFF on 16B payload: got err=%v, want ErrMalformedIPv6", extCode, err)
+		}
+	}
+
+	// Verify a full valid 2048-byte extension header advances cleanly to the inner UDP header.
+	fullBodyLen := 2048 + 8
+	validPkt := make([]byte, 40+fullBodyLen)
+	validPkt[0] = 0x60
+	binary.BigEndian.PutUint16(validPkt[4:6], uint16(fullBodyLen))
+	validPkt[6] = 60 // Destination Options
+	validPkt[7] = 64
+	validPkt[40] = IPProtoUDP
+	validPkt[41] = 0xFF // (255 + 1) * 8 = 2048 bytes
+	// Inner 8-byte UDP header at 40 + 2048
+	binary.BigEndian.PutUint16(validPkt[40+2048:40+2050], 53000)
+	binary.BigEndian.PutUint16(validPkt[40+2050:40+2052], 53)
+	binary.BigEndian.PutUint16(validPkt[40+2052:40+2054], 8)
+
+	ip6, err := ParseIPv6(validPkt)
+	if err != nil {
+		t.Fatalf("valid 2048B IPv6 extension header failed: %v", err)
+	}
+	if ip6.FinalProto != IPProtoUDP || len(ip6.Payload) != 8 {
+		t.Fatalf("got FinalProto=%d len(Payload)=%d, want UDP(17) and 8", ip6.FinalProto, len(ip6.Payload))
+	}
+}

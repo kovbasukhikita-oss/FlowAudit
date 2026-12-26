@@ -16,7 +16,7 @@ Designed for defensive blue-team triage, incident response, and CI security gate
 
 - **100% Passive & Offline:** Reads local `.pcap` and `.pcapng` files only. No live interface capture, no raw sockets, no packet injection, and no outbound network requests.
 - **Zero External Go Modules:** `go.mod` contains zero `require` directives — eliminating third-party supply-chain risk.
-- **Enforced Air-Gap Gate:** `scripts/check_gate.py` statically audits the codebase on every commit to reject `net/http`, `os/exec`, `net.Dial`, `net.Listen`, and non-stdlib imports.
+- **Enforced Air-Gap Gate:** `scripts/check_gate.py` statically audits the codebase on every commit to reject `net`, `net/http`, `os/exec`, `syscall`, `net.Dial*`, `net.Listen*`, `syscall.Socket`, and non-stdlib imports (allowing pure value-type `net/netip`).
 - **Memory-Safe Binary Parsing:** Every protocol frame is decoded explicitly via `encoding/binary` with strict bounds validation, allocation caps, and RFC 1035 DNS pointer-loop protection.
 
 ---
@@ -122,7 +122,7 @@ Evaluated on Windows 11 (`AMD64`, 8 logical cores, Go `1.27.5` static binary `CG
 | Capture File | Format | Size | Packets | Flows | Time (ms) | Throughput (pkt/s) | Throughput (MB/s) | SNI / JA3 Extracted | Rule Findings |
 | :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | :--- | :--- |
 | `wireshark_dns_mdns.pcap` | PCAP | 71.2 KB | 587 | 183 | 0.542 | 1,083,026 | 128.20 | 1 SNI (`*.immedia-semi.com`), 1 JA3 | 1 (`FA-TLS-003` MEDIUM) |
-| `wireshark_fortigate_tls.pcapng` | PCAPNG | 13.0 KB | 45 | 2 | 0.502 | 89,641 | 25.38 | 0 SNI, 0 JA3 | 0 (clean) |
+| `wireshark_fortigate_tls.pcapng` | PCAPNG | 13.0 KB | 45 | 2 | 0.502 | 89,641 | 25.38 | 0 SNI, 0 JA3 *(split 1460B ClientHello)* | 0 (clean) |
 | `wireshark_tls_renegotiation.pcap` | PCAP | 12.6 KB | 53 | 2 | 0.503 | 105,368 | 24.52 | 0 SNI, 1 JA3 (`4ca5b7a4...`) | 1 (`FA-TLS-003` MEDIUM) |
 | `wireshark_tls13_rfc8446.pcap` | PCAP | 4.1 KB | 13 | 4 | 0.502 | 25,896 | 7.90 | 0 SNI, 2 JA3 (`25bd5fc6...`, `7ed44a80...`) | 2 (`FA-TLS-003` HIGH: 3DES/CBC) |
 | `synth_benchmark_100k.pcap` | PCAP | 10.99 MB | 100,000 | 573 | 40.149 | 2,490,722 | 273.62 | 2 SNIs, 2 JA3s (501 TLS flows) | 4 (`SCAN`, `TLS`, `DNS`, `C2`) |
